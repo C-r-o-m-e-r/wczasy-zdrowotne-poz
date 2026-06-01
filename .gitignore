@@ -1,0 +1,16 @@
+## Ignore Visual Studio Temporary Files and Build Outputs
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Ignore OS generated files
+.DS_Store
+Thumbs.db
+
+## Rider/JetBrains temporary files
+.idea/
+*.sln.iml

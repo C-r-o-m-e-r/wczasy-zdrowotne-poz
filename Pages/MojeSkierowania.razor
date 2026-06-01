@@ -1,0 +1,137 @@
+@page "/moje-skierowania"
+@inject MockDataService DataService
+
+<PageTitle>Profil Pacjenta</PageTitle>
+
+<div class="mb-4">
+    <h1 class="display-6">Profil Pacjenta</h1>
+    <p class="lead text-muted">Twoje skierowania i historia pobytów w sanatoriach.</p>
+</div>
+
+@if (_canSubmit)
+{
+    <div class="alert alert-success d-flex align-items-center" role="alert">
+        <div>
+            <strong>@_ruleMessage</strong>
+            <p class="mb-0 mt-1 small">Możesz przejść do <a href="/" class="alert-link">katalogu sanatoriów</a> i złożyć nowe skierowanie.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-warning d-flex align-items-center" role="alert">
+        <div>
+            <strong>@_ruleMessage</strong>
+            <p class="mb-0 mt-1 small">Ostatnie skierowanie w okresie 3 lat blokuje kolejne zgłoszenie.</p>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-light">
+        <h5 class="mb-0">Moje Skierowania</h5>
+    </div>
+    <div class="card-body p-0">
+        @if (_skierowania.Count == 0)
+        {
+            <p class="p-4 text-muted mb-0">Brak złożonych skierowań.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Data złożenia</th>
+                            <th>Sanatorium</th>
+                            <th>Turnus</th>
+                            <th>Dieta</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in _skierowania)
+                        {
+                            <tr>
+                                <td>@s.DataZlozenia.ToString("dd.MM.yyyy")</td>
+                                <td>@s.SanatoriumNazwa</td>
+                                <td>
+                                    @if (s.TurnusZaawansowany)
+                                    {
+                                        <span class="badge bg-info text-dark">Zaawansowany</span>
+                                    }
+                                    @if (s.TurnusDietetyczny)
+                                    {
+                                        <span class="badge bg-secondary">Dietetyczny</span>
+                                    }
+                                    @if (!s.TurnusZaawansowany && !s.TurnusDietetyczny)
+                                    {
+                                        <span class="text-muted">Standardowy</span>
+                                    }
+                                </td>
+                                <td>@(s.TypDiety ?? "—")</td>
+                                <td>
+                                    <span class="badge @GetStatusBadgeClass(s.Status)">@s.Status</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card text-center h-100">
+            <div class="card-body">
+                <h3 class="text-primary">@_skierowania.Count</h3>
+                <p class="text-muted mb-0">Łącznie skierowań</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center h-100">
+            <div class="card-body">
+                <h3 class="text-success">@_skierowania.Count(s => s.Status == "Zrealizowane")</h3>
+                <p class="text-muted mb-0">Zrealizowane</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center h-100">
+            <div class="card-body">
+                <h3 class="text-warning">@_skierowania.Count(s => s.Status == "Oczekujące")</h3>
+                <p class="text-muted mb-0">Oczekujące</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<Skierowanie> _skierowania = [];
+    private bool _canSubmit;
+    private string _ruleMessage = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        _skierowania = DataService.GetSkierowania();
+        _canSubmit = DataService.CanSubmitSkierowanie();
+        _ruleMessage = DataService.GetRuleStatusMessage();
+    }
+
+    private static string GetStatusBadgeClass(string status) => status switch
+    {
+        "Zrealizowane" => "bg-success",
+        "Zaakceptowane" => "bg-primary",
+        "Oczekujące" => "bg-warning text-dark",
+        "Anulowane" or "Odrzucone" => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

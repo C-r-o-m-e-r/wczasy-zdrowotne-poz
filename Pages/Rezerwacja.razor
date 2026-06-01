@@ -1,0 +1,178 @@
+@page "/rezerwacja/{SanatoriumId:int}"
+@inject MockDataService DataService
+@inject NavigationManager Navigation
+
+<PageTitle>Formularz Rezerwacji</PageTitle>
+
+@if (_sanatorium is null)
+{
+    <div class="alert alert-danger" role="alert">
+        Nie znaleziono sanatorium.
+        <a href="/" class="alert-link">Wróć do katalogu</a>
+    </div>
+}
+else
+{
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Katalog</a></li>
+            <li class="breadcrumb-item active">Rezerwacja</li>
+        </ol>
+    </nav>
+
+    <h1 class="display-6 mb-4">Formularz Rezerwacji</h1>
+
+    <div class="card mb-4 border-primary">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">@_sanatorium.Nazwa</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-8">
+                    <p class="mb-1"><strong>Adres:</strong> @_sanatorium.Adres</p>
+                    <p class="mb-1"><strong>Liczba miejsc:</strong> @_sanatorium.LiczbaMiejsc</p>
+                </div>
+                <div class="col-md-4 text-md-end">
+                    <p class="mb-0 fs-4 text-success fw-bold">@_sanatorium.Koszt.ToString("N0") PLN</p>
+                    <small class="text-muted">koszt turnusu</small>
+                </div>
+            </div>
+            @if (_sanatorium.Zabiegi.Count > 0)
+            {
+                <hr />
+                <p class="mb-1"><strong>Dostępne zabiegi:</strong></p>
+                <ul class="list-inline mb-0">
+                    @foreach (var zabieg in _sanatorium.Zabiegi)
+                    {
+                        <li class="list-inline-item">
+                            <span class="badge bg-light text-dark border">@zabieg.Nazwa</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+
+    @if (!_canSubmit)
+    {
+        <div class="alert alert-warning" role="alert">
+            <strong>Limit skierowań:</strong> Masz już aktywne skierowanie z ostatnich 3 lat.
+            Nie możesz złożyć kolejnego w tym okresie.
+        </div>
+    }
+
+    @if (_showSuccess)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>Skierowanie wysłane!</strong> Twoje skierowanie do @_sanatorium.Nazwa zostało zarejestrowane.
+            Status: <em>Oczekujące</em>.
+            <button type="button" class="btn-close" @onclick="() => _showSuccess = false"></button>
+        </div>
+    }
+
+    @if (_showError)
+    {
+        <div class="alert alert-danger" role="alert">@_errorMessage</div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title mb-3">Opcje turnusu</h5>
+            <form @onsubmit="HandleSubmit" @onsubmit:preventDefault="true">
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="zaawansowany"
+                           @bind="_turnusZaawansowany" disabled="@_showSuccess" />
+                    <label class="form-check-label" for="zaawansowany">
+                        Turnus Zaawansowany
+                        <small class="text-muted d-block">Rozszerzony program rehabilitacyjny</small>
+                    </label>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="dietetyczny"
+                           @bind="_turnusDietetyczny" disabled="@_showSuccess" />
+                    <label class="form-check-label" for="dietetyczny">
+                        Turnus Dietetyczny
+                        <small class="text-muted d-block">Dieta dostosowana do schorzenia</small>
+                    </label>
+                </div>
+
+                @if (_turnusDietetyczny)
+                {
+                    <div class="mb-4 ms-4">
+                        <label class="form-label" for="typDiety">Typ diety</label>
+                        <select class="form-select" id="typDiety" @bind="_typDiety" disabled="@_showSuccess">
+                            <option value="">— wybierz typ diety —</option>
+                            @foreach (var typ in MockDataService.TypyDiety)
+                            {
+                                <option value="@typ">@typ</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="submit" class="btn btn-success btn-lg"
+                            disabled="@(_showSuccess || !_canSubmit)">
+                        Wyślij Skierowanie
+                    </button>
+                    <a href="/" class="btn btn-outline-secondary btn-lg">Anuluj</a>
+                    @if (_showSuccess)
+                    {
+                        <a href="/moje-skierowania" class="btn btn-primary btn-lg">Moje Skierowania</a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int SanatoriumId { get; set; }
+
+    private Sanatorium? _sanatorium;
+    private bool _turnusZaawansowany;
+    private bool _turnusDietetyczny;
+    private string _typDiety = string.Empty;
+    private bool _showSuccess;
+    private bool _showError;
+    private string _errorMessage = string.Empty;
+    private bool _canSubmit;
+
+    protected override void OnParametersSet()
+    {
+        _sanatorium = DataService.GetSanatorium(SanatoriumId);
+        _canSubmit = DataService.CanSubmitSkierowanie();
+        _showSuccess = false;
+        _showError = false;
+    }
+
+    private void HandleSubmit()
+    {
+        if (_sanatorium is null) return;
+
+        if (!_canSubmit)
+        {
+            _showError = true;
+            _errorMessage = "Przekroczono limit 1 skierowania na 3 lata.";
+            return;
+        }
+
+        if (_turnusDietetyczny && string.IsNullOrWhiteSpace(_typDiety))
+        {
+            _showError = true;
+            _errorMessage = "Wybierz typ diety dla turnusu dietetycznego.";
+            return;
+        }
+
+        DataService.AddSkierowanie(
+            SanatoriumId,
+            _turnusZaawansowany,
+            _turnusDietetyczny,
+            string.IsNullOrWhiteSpace(_typDiety) ? null : _typDiety);
+
+        _canSubmit = DataService.CanSubmitSkierowanie();
+        _showSuccess = true;
+        _showError = false;
+    }
+}
